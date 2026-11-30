@@ -147,6 +147,8 @@ bool init_chip8(chip8_t *chip8, const char rom_name[])
 
 bool init_sdl(sdl_t *sdl, const config_t *config)
 {
+    SDL_SetHint(SDL_HINT_WINDOWS_DPI_AWARENESS, "permonitorv2");
+
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_TIMER) != 0)
     {
         SDL_Log("Unable to initialize SDL: %s\n", SDL_GetError());
@@ -157,7 +159,7 @@ bool init_sdl(sdl_t *sdl, const config_t *config)
                                    SDL_WINDOWPOS_CENTERED, 
                                    config->window_width * config->scale_factor, 
                                    config->window_height * config->scale_factor, 
-                                   0);
+                                   SDL_WINDOW_ALLOW_HIGHDPI);
 
     if (!sdl->window)
     {
@@ -171,6 +173,9 @@ bool init_sdl(sdl_t *sdl, const config_t *config)
         SDL_Log("Unabled to create renderer: %s", SDL_GetError());
         return false;
     }
+    SDL_RenderSetLogicalSize(sdl->renderer,
+                         config->window_width * config->scale_factor,
+                         config->window_height * config->scale_factor);
 
     return true;    // Success
 }
