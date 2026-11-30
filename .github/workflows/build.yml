@@ -1,0 +1,62 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install SDL2
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libsdl2-dev
+      - name: Build
+        run: make
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chip8-linux
+          path: chip8
+
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install SDL2
+        run: brew install sdl2
+      - name: Build
+        run: make   # "gcc" on macOS is Apple clang; sdl2-config comes from Homebrew
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chip8-macos
+          path: chip8
+
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}   # run every step inside MSYS2 so gcc, make and sdl2-config exist
+    steps:
+      - uses: actions/checkout@v7
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          update: true
+          install: >-
+            make
+            mingw-w64-x86_64-gcc
+            mingw-w64-x86_64-SDL2
+      - name: Build
+        run: make
+      - name: Bundle SDL2.dll with the exe
+        run: cp /mingw64/bin/SDL2.dll .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chip8-windows
+          path: |
+            chip8.exe
+            SDL2.dll
