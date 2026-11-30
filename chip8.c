@@ -35,6 +35,16 @@ typedef enum
 typedef struct
 {
     emulator_state_t state;
+    uint8_t ram[4096];
+    bool display[64*32];        // Original CHIP8 Resolution
+    uint16_t stack[12];         // Subroutine Stack
+    uint8_t V[16];              // Data Registers V0-VF
+    uint16_t I;                 // Index Register
+    uint16_t PC;                // Program Counter
+    uint8_t delay_timer;        // Decrements at 60hz when >0
+    uint8_t sound_timer;        // Decrements at 60hz and plays tone when >0
+    bool keypad[16];            // Hexadecimal keypad 0x0 - 0xF
+    const char *rom_name;             // Currently running ROM
 } chip8_t;
 
 
@@ -47,7 +57,7 @@ bool set_config_from_args(config_t *config, int argc, char *argv[])
         .window_width = 64,     // CHIP8 Resolution
         .window_height = 32,    // CHIP8 Resolution
         .fg_color = 0xFFFFFFFF, // CHIP8 WHITE
-        .bg_color = 0xFFFF00FF, // CHIP8 BLACK
+        .bg_color = 0x00000000, // CHIP8 BLACK
         .scale_factor = 20,     // Window is x20 larger
     };
     
@@ -60,9 +70,64 @@ bool set_config_from_args(config_t *config, int argc, char *argv[])
     return true;
 }
 
-bool init_chip8(chip8_t *chip8)
+bool init_chip8(chip8_t *chip8, const char rom_name[])
 {
-    chip8->state = RUNNING; // Default machine state
+    const uint32_t entry_point = 0x200;     // CHIP8 ROMs will be loaded to 0x200
+    const uint8_t font[] = {
+            0xF0, 0x90, 0x90, 0x90, 0xF0,   // 0   
+            0x20, 0x60, 0x20, 0x20, 0x70,   // 1  
+            0xF0, 0x10, 0xF0, 0x80, 0xF0,   // 2 
+            0xF0, 0x10, 0xF0, 0x10, 0xF0,   // 3
+            0x90, 0x90, 0xF0, 0x10, 0x10,   // 4    
+            0xF0, 0x80, 0xF0, 0x10, 0xF0,   // 5
+            0xF0, 0x80, 0xF0, 0x90, 0xF0,   // 6
+            0xF0, 0x10, 0x20, 0x40, 0x40,   // 7
+            0xF0, 0x90, 0xF0, 0x90, 0xF0,   // 8
+            0xF0, 0x90, 0xF0, 0x10, 0xF0,   // 9
+            0xF0, 0x90, 0xF0, 0x90, 0x90,   // A
+            0xE0, 0x90, 0xE0, 0x90, 0xE0,   // B
+            0xF0, 0x80, 0x80, 0x80, 0xF0,   // C
+            0xE0, 0x90, 0x90, 0x90, 0xE0,   // D
+            0xF0, 0x80, 0xF0, 0x80, 0xF0,   // E
+            0xF0, 0x80, 0xF0, 0x80, 0x80,   // F
+        };
+
+    // Load Font
+    memcpy(&chip8->ram[0], font, sizeof(font));
+
+    // Open ROM File
+    FILE *rom = fopen(rom_name, "rb");
+    if (!rom)
+    {
+        SDL_Log("Rom File %s is invalid or does not exist\n", rom_name);
+        return false;
+    }
+
+    // Get/Check ROM Size
+    fseek(rom, 0, SEEK_END);
+    const size_t rom_size = ftell(rom);
+    const size_t max_size = sizeof chip8->ram - entry_point;
+    rewind(rom); 
+
+    if (rom_size > max_size)
+    {
+        SDL_Log("Rom File %s is too big! ROM size %zu, Max size allowed: %zu\n", rom_name, rom_size, max_size);
+        return false;
+    }
+
+    if (fread(&chip8->ram[entry_point], rom_size, 1, rom) != 1)
+    {
+        SDL_Log("Could not read Rom File %s into CHIP8 memory\n", rom_name);
+        return false;
+    }
+
+    fclose(rom);
+
+    // Set CHIP8 Machine Defaults
+    chip8->state = RUNNING;     // Default machine state
+    chip8->PC = entry_point;    // Start program counter at ROM entry point
+    chip8->rom_name = rom_name;
+
     return true;
 }
 
@@ -139,6 +204,18 @@ void handle_input(chip8_t *chip8)
                         // Press Escape: End Program
                         chip8->state = QUIT;
                         return;
+                    case SDLK_SPACE:
+                        // Space Bar
+                        if (chip8->state == RUNNING){
+                            chip8->state = PAUSED;  // Pause
+                            puts("=== PAUSED ===");
+                        } else {
+                            chip8->state = RUNNING; // Resume
+                            puts("=== RESUMED ===");
+                        }
+                        return;
+
+                        
                     
                     default:
                         break;
@@ -158,6 +235,12 @@ void handle_input(chip8_t *chip8)
 // Main Squeeze
 int main(int argc, char *argv[])
 {
+    // Default Usage Message for args
+    if (argc < 2)
+    {
+        fprintf(stderr, "Usage: %s <rom_name>\n", argv[0]);
+        exit(EXIT_FAILURE);
+    }
     // Initalize Emulator Config
     config_t config = {0};
     if (!set_config_from_args(&config, argc, argv)) exit(EXIT_FAILURE);
@@ -168,7 +251,8 @@ int main(int argc, char *argv[])
 
     // Initialize CHIP8 Machine
     chip8_t chip8 = {0};
-    if (!init_chip8(&chip8)) exit(EXIT_FAILURE);
+    const char *rom_name = argv[1];
+    if (!init_chip8(&chip8, rom_name)) exit(EXIT_FAILURE);
 
     // Inital Screen Clear
     clear_screen(sdl, config);
@@ -178,7 +262,7 @@ int main(int argc, char *argv[])
     {
         // Handle User Input
         handle_input(&chip8);
-        // if (chip8.state == PAUSED) continue;
+        if (chip8.state == PAUSED) continue;
 
         // GetTime()
         // Emulate CHIP8 Instructions
