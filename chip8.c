@@ -338,7 +338,7 @@ void print_debug_info(chip8_t *chip8) {
             printf("Set I to NNN (0x%04X)\n", chip8->inst.NNN);
             break;
 
-        case 0x0D:
+        case 0x0D: {
             // 0xDXYN: Draw N-height Sprite at coords X,Y; Read from memory location I;
             // Screen pixels are XOR'd with sprite bits,
             // VF (Carry flag) is set if any screen pixels are set off; This is useful for collision detection or other reasons
@@ -347,6 +347,7 @@ void print_debug_info(chip8_t *chip8) {
                    chip8->inst.N, chip8->inst.X, chip8->V[chip8->inst.X], chip8->inst.Y,
                    chip8->V[chip8->inst.Y], chip8->I);
             break;
+            }
 
         default:
             printf("Unimplemented Opcode\n");
