@@ -124,7 +124,8 @@ bool init_chip8(chip8_t *chip8, const char rom_name[])
 
     if (rom_size > max_size)
     {
-        SDL_Log("Rom File %s is too big! ROM size %zu, Max size allowed: %zu\n", rom_name, rom_size, max_size);
+        SDL_Log("Rom File %s is too big! ROM size %lu, Max size allowed: %lu\n",
+                rom_name, (unsigned long)rom_size, (unsigned long)max_size);
         return false;
     }
 
