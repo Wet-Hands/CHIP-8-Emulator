@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <stdint.h>
 #include <stdbool.h>
+#include <string.h>
 
 #include "SDL.h"
 
@@ -420,7 +421,7 @@ void emulate_instruction(chip8_t *chip8, const config_t config)
             chip8->I = chip8->inst.NNN;
             break;
         
-        case 0x0D:
+        case 0x0D: {
             // 0xDXYN: Draw N-height Sprite at coords X,Y; Read from memory location I;
             // Screen pixels are XOR'd with sprite bits,
             // VF (Carry flag) is set if any screen pixels are set off; This is useful for collision detection or other reasons
@@ -459,6 +460,7 @@ void emulate_instruction(chip8_t *chip8, const config_t config)
                 if (++Y_coord >= config.window_height) break;
             }
             break;
+        }
         
         default:
             break; // Unimplemented or invalid opcode
